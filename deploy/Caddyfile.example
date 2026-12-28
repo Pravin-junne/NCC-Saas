@@ -1,0 +1,6 @@
+# Replace yourdomain.com with your real domain pointing to your EC2 public IP.
+# Set WEB_PORT=8080 in your EC2 .env when using Caddy for automatic HTTPS.
+yourdomain.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}

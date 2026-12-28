@@ -1,0 +1,339 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    scroll-behavior: smooth;
+    scroll-padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+
+  body {
+    line-height: 1.5;
+    overflow-wrap: break-word;
+    background-color: #f8fafc;
+  }
+
+  h1,
+  h2,
+  h3,
+  th {
+    font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  :where(a, code) {
+    overflow-wrap: anywhere;
+  }
+
+  img,
+  video {
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
+  h1 {
+    font-size: clamp(1.375rem, 1.1rem + 1.4vw, 2.35rem);
+    line-height: 1.16;
+  }
+
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Ensure touch controls meet comfortable 44px minimum target on touch devices */
+@media (pointer: coarse) {
+  :where(
+    button,
+    select,
+    textarea,
+    input:not([type='checkbox'], [type='radio'], [type='file']),
+    [role='button'],
+    nav a,
+    label:has(input[type='checkbox'], input[type='radio'])
+  ) {
+    min-block-size: 44px;
+  }
+}
+
+/* Prevent horizontal table squishing on phones while keeping native horizontal scroll accessible */
+div[role='region'].overflow-x-auto {
+  max-inline-size: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+div[role='region'].stacked-table-region {
+  container-type: inline-size;
+}
+
+@media (max-width: 640px) {
+  div[role='region'].overflow-x-auto:not(.stacked-table-region) table {
+    min-width: 560px;
+  }
+}
+
+@container (width < 580px) {
+  table.stacked-table {
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  table.stacked-table,
+  table.stacked-table thead,
+  table.stacked-table tbody,
+  table.stacked-table tr,
+  table.stacked-table th,
+  table.stacked-table td {
+    display: block;
+  }
+
+  table.stacked-table thead {
+    display: none;
+  }
+
+  table.stacked-table tbody tr {
+    margin-block-end: 0.75rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    background: #fff;
+    padding: 0.85rem;
+  }
+
+  table.stacked-table tbody th {
+    padding: 0 0 0.5rem 0;
+    border-bottom: 1px solid #f1f5f9;
+    margin-bottom: 0.5rem;
+    width: 100%;
+  }
+
+  table.stacked-table tbody td {
+    padding: 0.35rem 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    text-align: right;
+  }
+
+  table.stacked-table tbody td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    text-align: left;
+    flex-shrink: 0;
+  }
+}
+
+@media print {
+  aside,
+  header,
+  nav,
+  dialog,
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+  }
+
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-hero-title {
+  font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+  font-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.75rem);
+  line-height: 1.12;
+}
+
+.portal-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.portal-slate-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.portal-card-shell {
+  container-type: inline-size;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .portal-fade-up {
+    animation: portalFadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes portalScrollReveal {
+      from {
+        opacity: 0.25;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .portal-scroll-reveal {
+      animation: portalScrollReveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+
+  .skeleton-shimmer {
+    background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+    background-size: 200% 100%;
+    animation: shimmerSlide 1.5s infinite linear;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    background-color: #e2e8f0;
+  }
+}
+
+@keyframes portalFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shimmerSlide {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Eye-catching subtle institutional hero & card mesh */
+.bg-command-mesh {
+  background-color: #ffffff;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(234, 88, 12, 0.08), transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(15, 32, 61, 0.07), transparent 40%),
+    radial-gradient(circle at 60% 88%, rgba(16, 185, 129, 0.06), transparent 42%);
+}
+
+/* Keep all modal dialogs safely within mobile viewport boundaries */
+dialog:not(.nav-drawer) {
+  max-inline-size: calc(100dvw - 1.25rem);
+  max-block-size: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+  margin: auto;
+  border-radius: 1rem;
+}
+
+dialog:not(.nav-drawer)::backdrop {
+  background: rgba(9, 21, 41, 0.58);
+  backdrop-filter: blur(3px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog:not(.nav-drawer)[open] {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    transition:
+      opacity 0.18s ease-out,
+      transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+      display 0.22s,
+      overlay 0.22s;
+    transition-behavior: allow-discrete;
+  }
+
+  @starting-style {
+    dialog:not(.nav-drawer)[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
+    }
+  }
+}
+
+dialog.nav-drawer {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-width: none;
+  max-height: none;
+  width: min(20rem, 85dvw);
+  height: 100svh;
+  background: transparent;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.nav-drawer[open] {
+    opacity: 1;
+    transform: translateX(0);
+    transition:
+      opacity 0.2s ease-out,
+      transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+      display 0.24s,
+      overlay 0.24s;
+    transition-behavior: allow-discrete;
+  }
+
+  @starting-style {
+    dialog.nav-drawer[open] {
+      opacity: 0;
+      transform: translateX(-16px);
+    }
+  }
+}
+
+dialog.nav-drawer::backdrop {
+  background: rgba(9, 21, 41, 0.55);
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

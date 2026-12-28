@@ -1,0 +1,1148 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum NccWing {
+  ARMY
+  NAVAL
+  AIR
+}
+
+enum UnitStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+  INACTIVE
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum RoleName {
+  SUPER_ADMIN
+  ADMIN
+  OPERATOR
+}
+
+enum BatchStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum CadetStatus {
+  ACTIVE
+  ALUMNI
+  TRANSFERRED
+  INACTIVE
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  TRANSFERRED
+  DROPPED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  EXCUSED
+  ON_LEAVE
+}
+
+enum CampCategory {
+  ATC
+  CATC
+  RDC
+  TSC
+  NSC
+  VSC
+  OTHER
+}
+
+enum CampStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum ParticipantApprovalStatus {
+  NOMINATED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum CertificateCategory {
+  A_CERTIFICATE
+  B_CERTIFICATE
+  C_CERTIFICATE
+  OTHER
+}
+
+enum CertificateResult {
+  PASSED
+  FAILED
+  PENDING
+  APPEARED
+}
+
+enum NoticeStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  EXPIRED
+  CANCELLED
+  SUSPENDED
+}
+
+enum PaymentStatus {
+  CREATED
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  VOID
+  OVERDUE
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum StorageProvider {
+  LOCAL
+  S3
+}
+
+enum WebsiteStatus {
+  DRAFT
+  PUBLISHED
+  SUSPENDED
+}
+
+enum SlugRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DomainVerificationStatus {
+  PENDING
+  VERIFIED
+  FAILED
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ContactSubmissionStatus {
+  NEW
+  READ
+  REPLIED
+  ARCHIVED
+}
+
+// ==========================================
+// MULTI-TENANT CORE & AUTHENTICATION
+// ==========================================
+
+model Unit {
+  id                  String     @id @default(cuid())
+  name                String
+  slug                String     @unique
+  institutionName     String
+  wing                NccWing
+  unitType            String
+  address             String
+  city                String
+  state               String
+  pinCode             String
+  officialEmail       String
+  contactNumber       String
+  anoName             String
+  status                UnitStatus @default(PENDING)
+  publicPortalEnabled   Boolean    @default(false)
+  publicSettings        Json?
+  certificateCategories String[]   @default([])
+  createdAt             DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  deletedAt           DateTime?
+
+  verifications       UnitVerification[]
+  users               User[]
+  operatorAssignments OperatorAssignment[]
+  batches             Batch[]
+  cadetEnrollments    CadetEnrollment[]
+  cadetDocuments      CadetDocument[]
+  cadetAchievements   CadetAchievement[]
+  paradeSessions      ParadeSession[]
+  attendanceRecords   AttendanceRecord[]
+  camps               Camp[]
+  campParticipants    CampParticipant[]
+  certificates        Certificate[]
+  notices             Notice[]
+  studyMaterials      StudyMaterial[]
+  events              Event[]
+  eventParticipants   EventParticipant[]
+  galleryAlbums       GalleryAlbum[]
+  galleryImages       GalleryImage[]
+  subscriptions       Subscription[]
+  payments            Payment[]
+  invoices            Invoice[]
+  supportTickets      SupportTicket[]
+  auditLogs           AuditLog[]
+  files               FileMetadata[]
+  website             UnitWebsite?
+  slugHistory         UnitSlugHistory[]
+  slugChangeRequests  SlugChangeRequest[]
+  domains             UnitDomain[]
+  cadetPublicProfiles CadetPublicProfile[]
+  unitAchievements    UnitAchievement[]
+  contactSubmissions  ContactSubmission[]
+  websiteVisitStats   WebsiteVisitStat[]
+
+  @@index([status])
+  @@index([wing])
+  @@index([deletedAt])
+}
+
+model UnitVerification {
+  id                 String             @id @default(cuid())
+  unitId             String
+  submittedByName    String
+  submittedByEmail   String
+  documentFileId     String?
+  status             VerificationStatus @default(PENDING)
+  reviewedByUserId   String?
+  reviewedAt         DateTime?
+  remarks            String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  unit         Unit          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  documentFile FileMetadata? @relation(fields: [documentFileId], references: [id], onDelete: SetNull)
+  reviewedBy   User?         @relation("VerificationReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([unitId])
+  @@index([status])
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        RoleName @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users User[]
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  module      String
+  description String?
+  createdAt   DateTime @default(now())
+
+  userPermissions UserPermission[]
+
+  @@index([module])
+}
+
+model User {
+  id           String    @id @default(cuid())
+  unitId       String?
+  roleId       String
+  email        String    @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  unit                   Unit?                @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  role                   Role                 @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permissions            UserPermission[]     @relation("UserPermissionOwner")
+  grantedPermissions     UserPermission[]     @relation("UserPermissionGrantor")
+  operatorAssignments    OperatorAssignment[]
+  reviewedVerifications  UnitVerification[]   @relation("VerificationReviewer")
+  uploadedFiles          FileMetadata[]       @relation("FileUploader")
+  uploadedCadetDocs      CadetDocument[]      @relation("CadetDocUploader")
+  createdParadeSessions  ParadeSession[]      @relation("ParadeCreator")
+  markedAttendances      AttendanceRecord[]   @relation("AttendanceMarker")
+  correctedAttendances   AttendanceRecord[]   @relation("AttendanceCorrector")
+  createdNotices         Notice[]             @relation("NoticeCreator")
+  uploadedStudyMaterials StudyMaterial[]      @relation("StudyMaterialUploader")
+  createdEvents          Event[]              @relation("EventCreator")
+  createdAlbums          GalleryAlbum[]       @relation("AlbumCreator")
+  createdTickets         SupportTicket[]      @relation("TicketCreator")
+  resolvedTickets        SupportTicket[]      @relation("TicketResolver")
+  auditLogs              AuditLog[]           @relation("AuditActor")
+  slugChangesRecorded    UnitSlugHistory[]    @relation("SlugChanger")
+  slugRequestsMade       SlugChangeRequest[]  @relation("SlugRequester")
+  slugRequestsReviewed   SlugChangeRequest[]  @relation("SlugReviewer")
+  approvedCadetProfiles  CadetPublicProfile[] @relation("CadetProfileApprover")
+
+  @@index([unitId])
+  @@index([roleId])
+  @@index([isActive])
+}
+
+model Session {
+  sid    String   @id @db.VarChar(255)
+  sess   Json
+  expire DateTime @db.Timestamp(6)
+
+  @@index([expire], map: "IDX_session_expire")
+  @@map("session")
+}
+
+model UserPermission {
+  id              String   @id @default(cuid())
+  userId          String
+  permissionId    String
+  grantedByUserId String?
+  createdAt       DateTime @default(now())
+
+  user       User       @relation("UserPermissionOwner", fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  grantedBy  User?      @relation("UserPermissionGrantor", fields: [grantedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, permissionId])
+  @@index([userId])
+}
+
+model OperatorAssignment {
+  id           String   @id @default(cuid())
+  unitId       String
+  userId       String
+  batchId      String?
+  resourceType String?
+  resourceId   String?
+  createdAt    DateTime @default(now())
+
+  unit  Unit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  batch Batch? @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([unitId, userId])
+  @@index([batchId])
+}
+
+// ==========================================
+// FILES & STORAGE METADATA
+// ==========================================
+
+model FileMetadata {
+  id               String          @id @default(cuid())
+  unitId           String?
+  storageProvider  StorageProvider @default(LOCAL)
+  objectKey        String          @unique
+  originalName     String
+  mimeType         String
+  sizeBytes        Int
+  uploadedByUserId String?
+  isPublic         Boolean         @default(false)
+  createdAt        DateTime        @default(now())
+
+  unit                Unit?              @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  uploadedBy          User?              @relation("FileUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  unitVerifications   UnitVerification[]
+  cadetPhotos         Cadet[]            @relation("CadetPhoto")
+  cadetDocuments      CadetDocument[]
+  campCertificates    CampParticipant[]  @relation("CampCertificateFile")
+  certificates        Certificate[]      @relation("CertificateDocumentFile")
+  studyMaterials      StudyMaterial[]
+  galleryImages       GalleryImage[]
+  invoices            Invoice[]          @relation("InvoicePdfFile")
+  websiteLogos        UnitWebsite[]      @relation("WebsiteLogo")
+  websiteFavicons     UnitWebsite[]      @relation("WebsiteFavicon")
+  websiteBanners      UnitWebsite[]      @relation("WebsiteBanner")
+  websiteOgImages     UnitWebsite[]      @relation("WebsiteOgImage")
+  eventBanners        Event[]            @relation("EventBannerFile")
+  eventReports        Event[]            @relation("EventReportFile")
+  galleryCovers       GalleryAlbum[]     @relation("AlbumCoverFile")
+  noticeAttachments   Notice[]           @relation("NoticeAttachmentFile")
+  achievementPhotos   UnitAchievement[]  @relation("AchievementPhotoFile")
+
+  @@index([unitId])
+}
+
+// ==========================================
+// CADETS, BATCHES & ATTENDANCE
+// ==========================================
+
+model Batch {
+  id           String      @id @default(cuid())
+  unitId       String
+  name         String
+  academicYear String
+  division     String
+  startDate    DateTime?
+  endDate      DateTime?
+  status       BatchStatus @default(ACTIVE)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  deletedAt    DateTime?
+
+  unit                Unit                 @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  enrollments         CadetEnrollment[]
+  operatorAssignments OperatorAssignment[]
+  paradeSessions      ParadeSession[]
+  notices             Notice[]
+
+  @@unique([unitId, name, academicYear])
+  @@index([unitId, status])
+}
+
+model Cadet {
+  id                 String      @id @default(cuid())
+  registrationNumber String      @unique
+  fullName           String
+  dateOfBirth        DateTime?
+  gender             String?
+  photoFileId        String?
+  email              String?
+  contactNumber      String?
+  address            String?
+  collegeName        String?
+  guardianName       String?
+  guardianContact    String?
+  educationDetails   String?
+  bloodGroup         String?
+  wing               NccWing
+  division           String?
+  rank               String      @default("Cadet")
+  status             CadetStatus @default(ACTIVE)
+  remarks            String?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  deletedAt          DateTime?
+
+  photoFile         FileMetadata?      @relation("CadetPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
+  enrollments       CadetEnrollment[]
+  documents         CadetDocument[]
+  achievements      CadetAchievement[]
+  attendanceRecords AttendanceRecord[]
+  campParticipants  CampParticipant[]
+  certificates      Certificate[]
+  eventParticipants EventParticipant[]
+  publicProfile     CadetPublicProfile?
+  unitAchievements  UnitAchievement[]
+
+  @@index([status])
+  @@index([wing])
+  @@index([fullName])
+}
+
+model CadetEnrollment {
+  id             String           @id @default(cuid())
+  unitId         String
+  cadetId        String
+  batchId        String?
+  enrollmentDate DateTime         @default(now())
+  endDate        DateTime?
+  status         EnrollmentStatus @default(ACTIVE)
+  transferReason String?
+  remarks        String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  unit  Unit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  cadet Cadet  @relation(fields: [cadetId], references: [id], onDelete: Cascade)
+  batch Batch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@index([unitId, status])
+  @@index([cadetId, status])
+  @@index([batchId])
+}
+
+model CadetDocument {
+  id               String   @id @default(cuid())
+  unitId           String
+  cadetId          String
+  title            String
+  documentType     String
+  fileMetadataId   String
+  uploadedByUserId String?
+  createdAt        DateTime @default(now())
+
+  unit         Unit         @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  cadet        Cadet        @relation(fields: [cadetId], references: [id], onDelete: Cascade)
+  fileMetadata FileMetadata @relation(fields: [fileMetadataId], references: [id], onDelete: Restrict)
+  uploadedBy   User?        @relation("CadetDocUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([unitId, cadetId])
+}
+
+model CadetAchievement {
+  id          String    @id @default(cuid())
+  unitId      String
+  cadetId     String
+  title       String
+  category    String
+  level       String?
+  achievedAt  DateTime?
+  description String?
+  isPublic    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  unit  Unit  @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  cadet Cadet @relation(fields: [cadetId], references: [id], onDelete: Cascade)
+
+  @@index([unitId, cadetId])
+  @@index([unitId, isPublic])
+}
+
+model ParadeSession {
+  id              String   @id @default(cuid())
+  unitId          String
+  batchId         String?
+  title           String
+  sessionDate     DateTime
+  startTime       String?
+  endTime         String?
+  venue           String?
+  remarks         String?
+  createdByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  unit              Unit               @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  batch             Batch?             @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  createdBy         User?              @relation("ParadeCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  attendanceRecords AttendanceRecord[]
+
+  @@index([unitId, sessionDate])
+  @@index([unitId, batchId])
+}
+
+model AttendanceRecord {
+  id                String           @id @default(cuid())
+  unitId            String
+  paradeSessionId   String
+  cadetId           String
+  status            AttendanceStatus
+  remarks           String?
+  markedByUserId    String?
+  correctedByUserId String?
+  correctionReason  String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  unit          Unit          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  paradeSession ParadeSession @relation(fields: [paradeSessionId], references: [id], onDelete: Cascade)
+  cadet         Cadet         @relation(fields: [cadetId], references: [id], onDelete: Cascade)
+  markedBy      User?         @relation("AttendanceMarker", fields: [markedByUserId], references: [id], onDelete: SetNull)
+  correctedBy   User?         @relation("AttendanceCorrector", fields: [correctedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([paradeSessionId, cadetId])
+  @@index([unitId, cadetId])
+}
+
+// ==========================================
+// CAMPS, CERTIFICATES & ACTIVITIES
+// ==========================================
+
+model Camp {
+  id          String       @id @default(cuid())
+  unitId      String
+  name        String
+  category    CampCategory
+  customType  String?
+  location    String
+  startDate   DateTime
+  endDate     DateTime
+  capacity    Int?
+  description String?
+  status      CampStatus   @default(UPCOMING)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?
+
+  unit          Unit              @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  participants  CampParticipant[]
+  galleryAlbums GalleryAlbum[]
+
+  @@index([unitId, status])
+  @@index([unitId, startDate])
+}
+
+model CampParticipant {
+  id                String                    @id @default(cuid())
+  unitId            String
+  campId            String
+  cadetId           String
+  nominationStatus  ParticipantApprovalStatus @default(NOMINATED)
+  attended          Boolean                   @default(false)
+  completed         Boolean                   @default(false)
+  certificateFileId String?
+  remarks           String?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+
+  unit            Unit          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  camp            Camp          @relation(fields: [campId], references: [id], onDelete: Cascade)
+  cadet           Cadet         @relation(fields: [cadetId], references: [id], onDelete: Cascade)
+  certificateFile FileMetadata? @relation("CampCertificateFile", fields: [certificateFileId], references: [id], onDelete: SetNull)
+
+  @@unique([campId, cadetId])
+  @@index([unitId, campId])
+  @@index([unitId, cadetId])
+}
+
+model Certificate {
+  id                String              @id @default(cuid())
+  unitId            String
+  cadetId           String
+  category          CertificateCategory
+  customCategory    String?
+  examName          String
+  examDate          DateTime?
+  certificateNumber String?
+  result            CertificateResult   @default(PENDING)
+  issueDate         DateTime?
+  documentFileId    String?
+  remarks           String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  unit         Unit          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  cadet        Cadet         @relation(fields: [cadetId], references: [id], onDelete: Cascade)
+  documentFile FileMetadata? @relation("CertificateDocumentFile", fields: [documentFileId], references: [id], onDelete: SetNull)
+
+  @@index([unitId, cadetId])
+  @@index([unitId, category])
+}
+
+model Notice {
+  id               String       @id @default(cuid())
+  unitId           String
+  targetBatchId    String?
+  title            String
+  content          String
+  category         String
+  status           NoticeStatus @default(DRAFT)
+  isPinned         Boolean      @default(false)
+  isPublic         Boolean      @default(false)
+  publishAt        DateTime?
+  expiresAt        DateTime?
+  attachmentFileId String?
+  createdByUserId  String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  deletedAt        DateTime?
+
+  unit           Unit          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  targetBatch    Batch?        @relation(fields: [targetBatchId], references: [id], onDelete: SetNull)
+  attachmentFile FileMetadata? @relation("NoticeAttachmentFile", fields: [attachmentFileId], references: [id], onDelete: SetNull)
+  createdBy      User?         @relation("NoticeCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([unitId, status])
+  @@index([unitId, isPublic])
+}
+
+model StudyMaterial {
+  id               String               @id @default(cuid())
+  unitId           String
+  title            String
+  description      String?
+  category         String
+  wing             NccWing?
+  certificateLevel CertificateCategory?
+  fileMetadataId   String
+  isPublic         Boolean              @default(false)
+  isFeatured       Boolean              @default(false)
+  uploadedByUserId String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  deletedAt        DateTime?
+
+  unit         Unit         @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  fileMetadata FileMetadata @relation(fields: [fileMetadataId], references: [id], onDelete: Restrict)
+  uploadedBy   User?        @relation("StudyMaterialUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([unitId, category])
+  @@index([unitId, isPublic])
+}
+
+model Event {
+  id              String      @id @default(cuid())
+  unitId          String
+  slug            String?
+  title           String
+  description     String?
+  category        String
+  eventDate       DateTime
+  venue           String?
+  reportSummary   String?
+  outcomes        String?
+  status          EventStatus @default(PUBLISHED)
+  bannerFileId    String?
+  reportFileId    String?
+  isPublic        Boolean     @default(false)
+  isFeatured      Boolean     @default(false)
+  createdByUserId String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  deletedAt       DateTime?
+
+  unit          Unit               @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  bannerFile    FileMetadata?      @relation("EventBannerFile", fields: [bannerFileId], references: [id], onDelete: SetNull)
+  reportFile    FileMetadata?      @relation("EventReportFile", fields: [reportFileId], references: [id], onDelete: SetNull)
+  createdBy     User?              @relation("EventCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  participants  EventParticipant[]
+  galleryAlbums GalleryAlbum[]
+
+  @@unique([unitId, slug])
+  @@index([unitId, eventDate])
+  @@index([unitId, isPublic])
+}
+
+model EventParticipant {
+  id              String   @id @default(cuid())
+  unitId          String
+  eventId         String
+  cadetId         String
+  role            String?
+  attended        Boolean  @default(false)
+  achievementNote String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  unit  Unit  @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  cadet Cadet @relation(fields: [cadetId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, cadetId])
+  @@index([unitId, eventId])
+}
+
+model GalleryAlbum {
+  id               String    @id @default(cuid())
+  unitId           String
+  slug             String?
+  title            String
+  description      String?
+  category         String
+  eventDate        DateTime?
+  campId           String?
+  eventId          String?
+  coverImageFileId String?
+  isPublic         Boolean   @default(false)
+  isFeatured       Boolean   @default(false)
+  createdByUserId  String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  unit           Unit           @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  camp           Camp?          @relation(fields: [campId], references: [id], onDelete: SetNull)
+  event          Event?         @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  coverImageFile FileMetadata?  @relation("AlbumCoverFile", fields: [coverImageFileId], references: [id], onDelete: SetNull)
+  createdBy      User?          @relation("AlbumCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  images         GalleryImage[]
+
+  @@unique([unitId, slug])
+  @@index([unitId, isPublic])
+}
+
+model GalleryImage {
+  id             String   @id @default(cuid())
+  unitId         String
+  albumId        String
+  fileMetadataId String
+  caption        String?
+  sortOrder      Int      @default(0)
+  isPublic       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  unit         Unit         @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  album        GalleryAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  fileMetadata FileMetadata @relation(fields: [fileMetadataId], references: [id], onDelete: Restrict)
+
+  @@index([unitId, albumId])
+}
+
+// ==========================================
+// SUBSCRIPTIONS, BILLING & PLATFORM ADMIN
+// ==========================================
+
+model SubscriptionPlan {
+  id                     String   @id @default(cuid())
+  code                   String   @unique
+  name                   String
+  description            String?
+  priceInPaise           Int
+  billingCycleDays       Int      @default(30)
+  maxCadets              Int
+  maxOperators           Int
+  storageQuotaMb         Int
+  isPublicPortalIncluded Boolean  @default(true)
+  isReportsIncluded      Boolean  @default(true)
+  isActive               Boolean  @default(true)
+  sortOrder              Int      @default(0)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  features      PlanFeature[]
+  subscriptions Subscription[]
+}
+
+model PlanFeature {
+  id          String  @id @default(cuid())
+  planId      String
+  featureKey  String
+  enabled     Boolean @default(true)
+  limitValue  Int?
+  description String?
+
+  plan SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, featureKey])
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  unitId             String
+  planId             String
+  status             SubscriptionStatus @default(TRIAL)
+  trialEndsAt        DateTime?
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  cancelledAt        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  unit     Unit             @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  plan     SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payments Payment[]
+  invoices Invoice[]
+
+  @@index([unitId, status])
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  unitId         String
+  subscriptionId String
+  invoiceNumber  String        @unique
+  amountInPaise  Int
+  taxInPaise     Int           @default(0)
+  totalInPaise   Int
+  status         InvoiceStatus @default(ISSUED)
+  issuedAt       DateTime      @default(now())
+  dueAt          DateTime?
+  paidAt         DateTime?
+  pdfFileId      String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  unit         Unit          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  subscription Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  pdfFile      FileMetadata? @relation("InvoicePdfFile", fields: [pdfFileId], references: [id], onDelete: SetNull)
+  payments     Payment[]
+
+  @@index([unitId, status])
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  unitId            String
+  subscriptionId    String
+  invoiceId         String?
+  razorpayOrderId   String?       @unique
+  razorpayPaymentId String?       @unique
+  razorpaySignature String?
+  amountInPaise     Int
+  currency          String        @default("INR")
+  status            PaymentStatus @default(CREATED)
+  webhookEventId    String?       @unique
+  paidAt            DateTime?
+  failureReason     String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  unit         Unit         @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  invoice      Invoice?     @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([unitId, status])
+}
+
+model SupportTicket {
+  id               String         @id @default(cuid())
+  unitId           String?
+  createdByUserId  String
+  subject          String
+  description      String
+  category         String
+  priority         TicketPriority @default(MEDIUM)
+  status           TicketStatus   @default(OPEN)
+  resolvedByUserId String?
+  resolvedAt       DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  unit       Unit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  createdBy  User  @relation("TicketCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  resolvedBy User? @relation("TicketResolver", fields: [resolvedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([unitId, status])
+  @@index([status])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  unitId      String?
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  unit  Unit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  actor User? @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([unitId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId])
+}
+
+// ==========================================
+// UNIT PUBLIC WEBSITE & PORTAL
+// ==========================================
+
+model UnitWebsite {
+  id                    String        @id @default(cuid())
+  unitId                String        @unique
+  status                WebsiteStatus @default(DRAFT)
+  templateKey           String        @default("classic-navy")
+  siteTitle             String
+  tagline               String?
+  welcomeMessage        String?
+  aboutIntro            String?
+  aboutHistory          String?
+  objectives            String?
+  trainingHighlights    String?
+  anoProfileName        String?
+  anoProfileRank        String?
+  anoProfileBio         String?
+  showAnoProfile        Boolean       @default(true)
+  showContactPhone      Boolean       @default(true)
+  showContactEmail      Boolean       @default(true)
+  publicEmail           String?
+  publicPhone           String?
+  publicAddress         String?
+  mapLocationUrl        String?
+  logoFileId            String?
+  faviconFileId         String?
+  bannerFileId          String?
+  ogImageFileId         String?
+  metaTitle             String?
+  metaDescription       String?
+  allowIndexing         Boolean       @default(true)
+  cadetDirectoryEnabled Boolean       @default(true)
+  navigationConfig      Json?
+  publishedAt           DateTime?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  unit        Unit          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  logoFile    FileMetadata? @relation("WebsiteLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
+  faviconFile FileMetadata? @relation("WebsiteFavicon", fields: [faviconFileId], references: [id], onDelete: SetNull)
+  bannerFile  FileMetadata? @relation("WebsiteBanner", fields: [bannerFileId], references: [id], onDelete: SetNull)
+  ogImageFile FileMetadata? @relation("WebsiteOgImage", fields: [ogImageFileId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+}
+
+model UnitSlugHistory {
+  id              String   @id @default(cuid())
+  unitId          String
+  oldSlug         String   @unique
+  newSlug         String
+  changedByUserId String?
+  createdAt       DateTime @default(now())
+
+  unit      Unit  @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  changedBy User? @relation("SlugChanger", fields: [changedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([unitId])
+}
+
+model SlugChangeRequest {
+  id                String            @id @default(cuid())
+  unitId            String
+  requestedByUserId String
+  requestedSlug     String
+  reason            String?
+  status            SlugRequestStatus @default(PENDING)
+  reviewedByUserId  String?
+  reviewedAt        DateTime?
+  reviewRemarks     String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  unit        Unit  @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  requestedBy User  @relation("SlugRequester", fields: [requestedByUserId], references: [id], onDelete: Cascade)
+  reviewedBy  User? @relation("SlugReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([unitId, status])
+  @@index([status])
+}
+
+model UnitDomain {
+  id                 String                   @id @default(cuid())
+  unitId             String
+  domain             String                   @unique
+  verificationToken  String
+  verificationStatus DomainVerificationStatus @default(PENDING)
+  sslStatus          String                   @default("PENDING")
+  isPrimary          Boolean                  @default(false)
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@index([unitId])
+}
+
+model CadetPublicProfile {
+  id                      String    @id @default(cuid())
+  unitId                  String
+  cadetId                 String    @unique
+  slug                    String
+  isPublished             Boolean   @default(false)
+  isMinor                 Boolean   @default(false)
+  guardianConsentVerified Boolean   @default(false)
+  showRegistrationNumber  Boolean   @default(false)
+  showPhoto               Boolean   @default(true)
+  showBatch               Boolean   @default(true)
+  showAchievements        Boolean   @default(true)
+  showParticipation       Boolean   @default(true)
+  shortBio                String?
+  approvedByUserId        String?
+  approvedAt              DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  unit       Unit  @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  cadet      Cadet @relation(fields: [cadetId], references: [id], onDelete: Cascade)
+  approvedBy User? @relation("CadetProfileApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([unitId, slug])
+  @@index([unitId, isPublished])
+}
+
+model UnitAchievement {
+  id           String    @id @default(cuid())
+  unitId       String
+  cadetId      String?
+  title        String
+  category     String
+  level        String?
+  awardingBody String?
+  achievedAt   DateTime?
+  description  String?
+  photoFileId  String?
+  isPublic     Boolean   @default(false)
+  isFeatured   Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  unit      Unit          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  cadet     Cadet?        @relation(fields: [cadetId], references: [id], onDelete: SetNull)
+  photoFile FileMetadata? @relation("AchievementPhotoFile", fields: [photoFileId], references: [id], onDelete: SetNull)
+
+  @@index([unitId, isPublic])
+  @@index([unitId, isFeatured])
+}
+
+model ContactSubmission {
+  id           String                  @id @default(cuid())
+  unitId       String
+  visitorName  String
+  visitorEmail String
+  subject      String
+  message      String
+  ipAddress    String?
+  status       ContactSubmissionStatus @default(NEW)
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@index([unitId, status])
+  @@index([unitId, createdAt])
+}
+
+model WebsiteVisitStat {
+  id        String   @id @default(cuid())
+  unitId    String
+  visitDate DateTime @db.Date
+  pagePath  String
+  viewCount Int      @default(1)
+
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, visitDate, pagePath])
+  @@index([unitId, visitDate])
+}
+
+model PlatformWebsiteSettings {
+  id                           String   @id @default("global")
+  defaultTemplate              String   @default("classic-navy")
+  customDomainsEnabled         Boolean  @default(false)
+  allowPublicIndexingByDefault Boolean  @default(true)
+  moderationPolicyNote         String?
+  updatedAt                    DateTime @updatedAt
+}

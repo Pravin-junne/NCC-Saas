@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ncc_admin
+          POSTGRES_PASSWORD: ci_test_password
+          POSTGRES_DB: ncc_saas_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://ncc_admin:ci_test_password@localhost:5432/ncc_saas_ci?schema=public
+      SESSION_SECRET: ci_session_secret_value_at_least_32_characters
+      CSRF_SECRET: ci_csrf_secret_value_at_least_32_characters
+      STORAGE_DRIVER: local
+      LOCAL_UPLOAD_DIR: ./uploads
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client and push schema
+        run: |
+          npm run db:generate
+          npx prisma db push --schema=apps/backend/prisma/schema.prisma
+          npm run db:seed
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm run test
+
+      - name: Build
+        run: npm run build
